@@ -26,6 +26,7 @@ const DEVICE_KEY = STORAGE_PREFIX + 'device';
 const AMBIENCE_KEY = STORAGE_PREFIX + 'ambience';
 const TOAST_MS = 3000;
 const VOLUME_DEBOUNCE_MS = 200;
+const VOLUME_HOLD_MS = 1500; // след PUT-а Spotify отразява новата сила с ~1 s закъснение
 const DEFAULT_LEVELS = { rain: 0.5, wind: 0.3, fire: 0, drone: 0 };
 const SPOTIFY_PANELS = ['devices', 'scenes', 'now-playing', 'transport'];
 
@@ -138,6 +139,8 @@ export async function bootstrap(deps = {}) {
   let pollTimer = null;
   let toastTimer = null;
   let volumeTimer = null;
+  let volumeHoldTimer = null;
+  let pendingVolume = null; // силата от плъзгача, докато Spotify не я е отразил
 
   /** Пуска асинхронно действие и го пази, за да може settled() да го изчака. */
   function track(promise) {
@@ -267,6 +270,7 @@ export async function bootstrap(deps = {}) {
   // ---------- Spotify ----------
 
   function currentVolume() {
+    if (pendingVolume !== null) return pendingVolume;
     if (state.playback && state.playback.volumePercent !== null && state.playback.volumePercent !== undefined) {
       return state.playback.volumePercent;
     }
@@ -363,13 +367,25 @@ export async function bootstrap(deps = {}) {
 
   /** Влаченето дава десетки input-а в секунда — към Spotify отива само последната стойност. */
   function queueVolume(percent) {
-    if (state.playback) state.playback = { ...state.playback, volumePercent: percent };
+    pendingVolume = percent; // poll-ът със старата сила не бива да подменя плъзгача
     remember('transport'); // плъзгачът вече е там — не го сменяй насред влаченето
     if (volumeTimer !== null) clearTimer(volumeTimer);
+    if (volumeHoldTimer !== null) clearTimer(volumeHoldTimer);
+    volumeHoldTimer = null;
     volumeTimer = setTimer(() => {
       volumeTimer = null;
-      track(changeVolume(percent));
+      track(changeVolume(percent).finally(holdVolume));
     }, VOLUME_DEBOUNCE_MS);
+  }
+
+  /** Пази чакащата сила още малко след PUT-а, после пак се вярва на Spotify. */
+  function holdVolume() {
+    if (volumeTimer !== null) return; // ново влачене вече тече
+    volumeHoldTimer = setTimer(() => {
+      volumeHoldTimer = null;
+      pendingVolume = null;
+      render();
+    }, VOLUME_HOLD_MS);
   }
 
   async function changeVolume(percent) {
@@ -459,6 +475,9 @@ export async function bootstrap(deps = {}) {
     stopPoll();
     if (volumeTimer !== null) clearTimer(volumeTimer);
     volumeTimer = null;
+    if (volumeHoldTimer !== null) clearTimer(volumeHoldTimer);
+    volumeHoldTimer = null;
+    pendingVolume = null;
     state.loggedIn = false;
     state.playback = null;
     state.devices = [];

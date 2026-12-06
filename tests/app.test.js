@@ -306,6 +306,29 @@ test('сила: влаченето праща само последната ст
   assert.equal(vols[0].url.searchParams.get('device_id'), 'phone');
 });
 
+test('сила: poll със стара стойност не подменя плъзгача по време на влаченето и след PUT-а', async () => {
+  const { document, app, timers, $ } = await start({
+    routes: { 'GET /v1/me/player': PLAYING, 'PUT /v1/me/player/volume': NO_CONTENT },
+  });
+  const range = $('volume');
+  range.value = '80';
+  range.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
+  timers.run(5000); // poll по време на debounce-а връща старите 40
+  await app.settled();
+  assert.equal($('volume'), range, 'плъзгачът не е подменен насред влаченето');
+  assert.equal(range.value, '80');
+  timers.run(200);
+  await app.settled();
+  timers.run(5000); // poll веднага след PUT-а — Spotify още не го е отразил
+  await app.settled();
+  assert.equal($('volume'), range, 'плъзгачът не е подменен след PUT-а');
+  assert.equal(range.value, '80');
+  timers.run(1500); // задържането изтича → отново се вярва на Spotify
+  timers.run(5000);
+  await app.settled();
+  assert.equal($('volume').value, '40');
+});
+
 test('сила: 403 без PREMIUM_REQUIRED → „Устройството не поддържа сила на звука"', async () => {
   const { document, app, timers, $ } = await start({
     routes: {
