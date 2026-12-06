@@ -8,8 +8,15 @@
   <meta name="theme-color" content="#0f0e13">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="src/styles.css">
   <script type="module" src="src/app.js"></script>
+  <script>
+    // Инсталируемост (като другите апове): регистрира sw.js. Нищо друго — логиката е в src/app.js.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
 </head>
 <body>
   <!--
