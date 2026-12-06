@@ -1,0 +1,25 @@
+/*
+  Тема и оформление. Собственик: таск „styles". Скелетът пинва САМО токените и фона, за да
+  може index.html да се отвори без да боли окото; всичко друго идва с таска.
+  Винаги тъмна — това е екран на игрална маса, не офис. Таблет, touch-first.
+*/
+:root {
+  --bg: #0f0e13;
+  --surface: #1a1822;
+  --surface-2: #242130;
+  --text: #ece8f5;
+  --muted: #9a93ad;
+  --accent: #e8b04b;
+  --danger: #f26d5b;
+  --ok: #5bd28f;
+  --radius: 14px;
+  --tap: 56px;            /* минимален touch target */
+}
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}

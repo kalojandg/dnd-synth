@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>D&amp;D Synth</title>
+  <meta name="description" content="Сцени за D&D сесия: един бутон сменя музиката в Spotify, отгоре процедурна атмосфера.">
+  <meta name="theme-color" content="#0f0e13">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="src/styles.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <!--
+    РАЗМЕТКАТА Е СКЕЛЕТ И КОНТЕЙНЕРИ. Всяка <section> по-долу е собственост на ТОЧНО ЕДИН
+    модул от src/, който рисува вътре в нея (виж synth-structure.md «Зони на собственост»).
+    Нов панел = нов контейнер тук + нов модул, не редакция на чужд модул.
+  -->
+  <header class="topbar">
+    <h1 class="brand">D&amp;D Synth</h1>
+    <span id="auth-status" class="topbar__status" data-testid="auth-status"></span>
+    <button id="login" class="topbar__login" data-testid="login" type="button">Влез в Spotify</button>
+    <button id="settings-toggle" class="topbar__settings" data-testid="settings-toggle" type="button" aria-label="Настройки">⚙</button>
+  </header>
+
+  <main class="page">
+    <section id="devices" class="devices" data-testid="devices" aria-label="Устройство"></section>
+    <section id="scenes" class="scenes" data-testid="scenes" aria-label="Сцени"></section>
+    <section id="now-playing" class="now-playing" data-testid="now-playing" aria-live="polite"></section>
+    <section id="transport" class="transport" data-testid="transport" aria-label="Управление"></section>
+    <section id="ambience" class="ambience" data-testid="ambience" aria-label="Атмосфера"></section>
+  </main>
+
+  <dialog id="settings" class="settings" data-testid="settings" aria-label="Настройки"></dialog>
+  <p id="toast" class="toast" data-testid="toast" role="status" hidden></p>
+</body>
+</html>

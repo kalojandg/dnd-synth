@@ -1,0 +1,14 @@
+{
+  "name": "dnd-synth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "D&D Synth — сцени за сесия на масата: един бутон сменя музиката в Spotify, отгоре процедурна атмосфера.",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.js\"",
+    "serve": "node scripts/serve.js"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
