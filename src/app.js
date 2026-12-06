@@ -16,6 +16,7 @@ import { CLIENT_ID, SCOPES, STORAGE_PREFIX, POLL_INTERVAL_MS, redirectUri } from
 import { createAuth } from './auth.js';
 import { createSpotify } from './spotify.js';
 import { createSceneStore, parsePlaylistRef } from './scenes.js';
+import { SEED } from './seed.js';
 import { renderSceneGrid } from './scene-grid.js';
 import { renderDevices, renderNowPlaying, renderTransport } from './player-panel.js';
 import { renderSettings } from './settings-panel.js';
@@ -76,6 +77,7 @@ export async function bootstrap(deps = {}) {
     setTimer = (fn, ms) => globalThis.setTimeout(fn, ms),
     clearTimer = (id) => globalThis.clearTimeout(id),
     random = Math.random,
+    seed = SEED,
   } = deps;
 
   const $ = (id) => doc.getElementById(id);
@@ -103,7 +105,7 @@ export async function bootstrap(deps = {}) {
     historyImpl,
   });
   const spotify = createSpotify({ getAccessToken: (opts) => auth.getAccessToken(opts), fetchImpl });
-  const sceneStore = createSceneStore({ storage });
+  const sceneStore = createSceneStore({ storage, seed });
   const engine = createAmbience({ createContext, setTimer, clearTimer });
 
   const storedLevels = readJson(storage, AMBIENCE_KEY) || {};

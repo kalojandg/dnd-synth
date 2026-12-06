@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { loadPage, fakeStorage } from './dom.js';
 import { bootstrap } from '../src/app.js';
+import { NO_SEED } from '../src/seed.js';
 
 const PLAYLIST_ID = '37i9dQZF1DX8ymr6UES7vc';
 const PLAYLIST_URI = `spotify:playlist:${PLAYLIST_ID}`;
@@ -100,6 +101,7 @@ async function start({ storage = sessionStorage(), routes } = {}) {
   const audio = fakeAudio();
   const app = await bootstrap({
     document,
+    seed: NO_SEED,
     storage,
     fetchImpl,
     cryptoImpl: globalThis.crypto,
