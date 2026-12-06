@@ -56,3 +56,23 @@ test('няма светла тема и няма data-testid селектори'
 test('[hidden] печели пред display на класовете (скритите панели наистина изчезват)', () => {
   assert.match(css, /(^|[\s,}])\[hidden\]\s*\{[^}]*display:\s*none\s*!important/);
 });
+
+// ---------- Телефон: картички, преподреждане, залепен плейър ----------
+
+test('сцените са авто-пълнещи се картички (без фиксиран брой колони на тесен екран)', () => {
+  assert.match(css, /\.scenes\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(/);
+});
+
+test('на тесен екран плейърът е залепен долу и страницата се преподрежда', () => {
+  const phone = css.match(/@media\s*\(max-width:\s*\d+px\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(phone, 'липсва @media (max-width) блок за телефон');
+  const block = phone[1];
+  assert.match(block, /\.now-playing[^{]*\{[^}]*position:\s*sticky/);
+  assert.match(block, /\.transport[^{]*\{[^}]*position:\s*sticky/);
+  assert.match(block, /grid-template-areas:[^;]*"ambience"[^;]*"now-playing"[^;]*"transport"/);
+});
+
+test('toast не се крие зад залепения плейър на телефон', () => {
+  assert.match(css, /--player-h:/);
+  assert.match(ruleBody('.toast {'), /bottom:\s*calc\([^)]*var\(--player-h\)/);
+});
