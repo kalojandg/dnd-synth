@@ -23,3 +23,204 @@ html, body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+button, select, input {
+  font: inherit;
+  color: inherit;
+}
+
+button, input[type="range"] {
+  touch-action: manipulation;
+}
+
+button {
+  min-height: var(--tap);
+  padding: 0 1.1rem;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active { background: var(--surface); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+input[type="range"] { width: 100%; min-height: var(--tap); accent-color: var(--accent); }
+input[type="text"], select {
+  min-height: var(--tap);
+  padding: 0 0.9rem;
+  background: var(--surface-2);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+}
+
+/* ---------- Горна лента ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+}
+.brand { margin: 0; flex: 1; font-size: 1.25rem; color: var(--accent); }
+.topbar__status { color: var(--muted); font-size: 0.9rem; }
+.topbar__login { background: var(--accent); color: var(--bg); font-weight: 700; }
+.topbar__settings { width: var(--tap); padding: 0; border-radius: 50%; font-size: 1.5rem; }
+
+/* ---------- Страница ---------- */
+.page {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  grid-template-columns: 1fr;
+  grid-template-areas: "devices" "scenes" "now-playing" "transport" "ambience";
+}
+.devices { grid-area: devices; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.scenes { grid-area: scenes; }
+.now-playing { grid-area: now-playing; }
+.transport { grid-area: transport; }
+.ambience { grid-area: ambience; }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  .page {
+    grid-template-columns: 2fr 1fr;
+    grid-template-areas:
+      "devices   devices"
+      "scenes    now-playing"
+      "scenes    transport"
+      "ambience  ambience";
+    align-items: start;
+  }
+}
+
+.devices__select { flex: 1; min-width: 12rem; }
+.devices__empty { margin: 0; color: var(--muted); }
+
+/* ---------- Сцени ---------- */
+.scenes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 700px) {
+  .scenes { grid-template-columns: repeat(3, 1fr); }
+}
+
+.scene {
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  background: var(--surface);
+  border: 2px solid var(--surface-2);
+}
+.scene__icon { font-size: 2.2rem; line-height: 1; }
+.scene__label { font-size: 1.05rem; font-weight: 600; }
+.scene[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.scene--busy { animation: scene-pulse 1s ease-in-out infinite; }
+.scene--unmapped {
+  opacity: 0.6;
+  filter: saturate(0.4);
+  border-style: dashed;
+  border-color: var(--muted);
+}
+@keyframes scene-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* ---------- Сега свири ---------- */
+.now-playing {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  grid-template-areas: "art track" "art artists" "progress progress";
+  column-gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.np__art { grid-area: art; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+.np__track { grid-area: track; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np__artists { grid-area: artists; color: var(--muted); font-size: 0.9rem; }
+.np__progress { grid-area: progress; width: 100%; margin-top: 0.6rem; accent-color: var(--accent); }
+.np__empty { grid-column: 1 / -1; margin: 0; color: var(--muted); }
+
+/* ---------- Управление ---------- */
+.transport { display: flex; align-items: center; gap: 0.75rem; }
+.transport__btn { min-width: var(--tap); padding: 0; border-radius: 50%; font-size: 1.4rem; }
+.transport__volume { flex: 1; }
+
+/* ---------- Атмосфера ---------- */
+.ambience__toggle { width: 100%; margin-bottom: 0.75rem; }
+.ambience__toggle[aria-pressed="true"] { background: var(--accent); color: var(--bg); font-weight: 700; }
+.ambience__layers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem 1rem; }
+.ambience__layer { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); }
+.ambience__layer input[type="range"] { width: 100%; }
+
+/* ---------- Настройки ---------- */
+dialog.settings {
+  width: calc(100% - 2rem);
+  max-width: 640px;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.25rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+}
+dialog.settings::backdrop { background: rgba(0, 0, 0, 0.75); }
+.settings__list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
+.settings__list li { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.settings__name { flex: 1; min-width: 8rem; }
+.settings__new { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+.settings__new h3 { width: 100%; margin: 0; font-size: 1rem; color: var(--muted); }
+.settings__new input { flex: 1; min-width: 6rem; }
+.settings__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.settings__remove {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0;
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: 0.8rem 1.2rem;
+  background: var(--surface-2);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  animation: toast-in 0.2s ease-out;
+  z-index: 10;
+}
+.toast[hidden] { display: none; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene--busy, .toast { animation: none; }
+  * { transition: none !important; }
+}
