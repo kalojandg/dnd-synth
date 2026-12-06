@@ -25,6 +25,7 @@ import { renderAmbience } from './ambience-panel.js';
 const DEVICE_KEY = STORAGE_PREFIX + 'device';
 const AMBIENCE_KEY = STORAGE_PREFIX + 'ambience';
 const TOAST_MS = 3000;
+const VOLUME_DEBOUNCE_MS = 200;
 const DEFAULT_LEVELS = { rain: 0.5, wind: 0.3, fire: 0, drone: 0 };
 const SPOTIFY_PANELS = ['devices', 'scenes', 'now-playing', 'transport'];
 
@@ -136,6 +137,7 @@ export async function bootstrap(deps = {}) {
   const pending = new Set();
   let pollTimer = null;
   let toastTimer = null;
+  let volumeTimer = null;
 
   /** Пуска асинхронно действие и го пази, за да може settled() да го изчака. */
   function track(promise) {
@@ -214,7 +216,7 @@ export async function bootstrap(deps = {}) {
       volume: currentVolume(),
       onPlayPause: () => track(playPause()),
       onNext: () => track(nextTrack()),
-      onVolume: (percent) => track(changeVolume(percent)),
+      onVolume: (percent) => queueVolume(percent),
     }));
     paint('settings', () => renderSettings(ui.settings, {
       scenes: state.scenes,
@@ -272,11 +274,12 @@ export async function bootstrap(deps = {}) {
     return device?.volumePercent ?? null;
   }
 
-  /** Избраното устройство (ако е налично), иначе активното, иначе null. */
+  /** Избраното устройство (ако е налично), иначе активното, иначе първото в списъка
+      (select-ът го показва като избрано, а при една опция change никога не идва), иначе null. */
   function pickDevice() {
     const chosen = state.devices.find((d) => d.id === state.selectedDeviceId);
     if (chosen) return chosen.id;
-    return state.devices.find((d) => d.isActive)?.id ?? null;
+    return (state.devices.find((d) => d.isActive) ?? state.devices[0])?.id ?? null;
   }
 
   async function loadDevices() {
@@ -358,9 +361,18 @@ export async function bootstrap(deps = {}) {
     render();
   }
 
-  async function changeVolume(percent) {
+  /** Влаченето дава десетки input-а в секунда — към Spotify отива само последната стойност. */
+  function queueVolume(percent) {
     if (state.playback) state.playback = { ...state.playback, volumePercent: percent };
     remember('transport'); // плъзгачът вече е там — не го сменяй насред влаченето
+    if (volumeTimer !== null) clearTimer(volumeTimer);
+    volumeTimer = setTimer(() => {
+      volumeTimer = null;
+      track(changeVolume(percent));
+    }, VOLUME_DEBOUNCE_MS);
+  }
+
+  async function changeVolume(percent) {
     try {
       await spotify.setVolume(percent, pickDevice());
     } catch (err) {
@@ -445,6 +457,8 @@ export async function bootstrap(deps = {}) {
 
   function goLoggedOut() {
     stopPoll();
+    if (volumeTimer !== null) clearTimer(volumeTimer);
+    volumeTimer = null;
     state.loggedIn = false;
     state.playback = null;
     state.devices = [];

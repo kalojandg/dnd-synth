@@ -52,3 +52,7 @@ test('няма светла тема и няма data-testid селектори'
   assert.doesNotMatch(css, /prefers-color-scheme/);
   assert.doesNotMatch(css, /data-testid/);
 });
+
+test('[hidden] печели пред display на класовете (скритите панели наистина изчезват)', () => {
+  assert.match(css, /(^|[\s,}])\[hidden\]\s*\{[^}]*display:\s*none\s*!important/);
+});

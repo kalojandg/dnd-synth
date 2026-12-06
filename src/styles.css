@@ -26,6 +26,9 @@ html, body {
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* класовете на панелите задават display — без това атрибутът hidden губи от тях */
+[hidden] { display: none !important; }
+
 body {
   min-height: 100vh;
   font-size: 1rem;

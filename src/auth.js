@@ -172,7 +172,8 @@ export function createAuth(options) {
       refresh_token: session.refresh_token,
       client_id: clientId,
     });
-    if (res.status >= 400 && res.status < 500) {
+    // мъртъв refresh token = 400 invalid_grant / 401; 429, 408 и т.н. са временни → хвърля по-долу
+    if (res.status === 400 || res.status === 401) {
       logout();
       return null;
     }

@@ -57,7 +57,14 @@ function fakeTimers() {
   return {
     timers,
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
-    clearTimer: () => {},
+    clearTimer: (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; },
+    /** Пуска всички неизчистени таймери с дадения интервал (еднократно). */
+    run(ms) {
+      for (const t of timers.filter((x) => x.ms === ms && !x.cleared && !x.done)) {
+        t.done = true;
+        t.fn();
+      }
+    },
   };
 }
 
@@ -234,4 +241,118 @@ test('изход: сесията се трие, login се показва', asyn
   assert.equal(storage.getItem('dnd-synth.auth'), null);
   assert.equal(document.getElementById('login').hidden, false);
   assert.equal(document.getElementById('scenes').hidden, true);
+});
+
+const NO_CONTENT = () => new Response(null, { status: 204 });
+const PLAYING = () => json({
+  is_playing: true, progress_ms: 1000,
+  item: { name: 'Песен', duration_ms: 200000, artists: [{ name: 'Бард' }], album: { images: [] } },
+  context: { uri: PLAYLIST_URI }, device: { id: 'phone', volume_percent: 40 },
+});
+
+test('единствено неактивно устройство: сцената тръгва на него с device_id', async () => {
+  const { app, calls, $, click } = await start({
+    routes: {
+      'GET /v1/me/player/devices': () =>
+        json({ devices: [{ id: 'speaker', name: 'Колонка', type: 'Speaker', is_active: false, volume_percent: 50 }] }),
+    },
+  });
+  calls.length = 0;
+  click($('scene-combat'));
+  await app.settled();
+  const play = calls.find((c) => c.method === 'PUT' && c.path === '/v1/me/player/play');
+  assert.ok(play, 'play е извикан');
+  assert.equal(play.url.searchParams.get('device_id'), 'speaker');
+  assert.equal($('scene-combat').getAttribute('aria-pressed'), 'true');
+});
+
+test('транспорт: пауза и следваща пращат device_id', async () => {
+  const { app, calls, $, click } = await start({
+    routes: {
+      'GET /v1/me/player': PLAYING,
+      'PUT /v1/me/player/pause': NO_CONTENT,
+      'POST /v1/me/player/next': NO_CONTENT,
+    },
+  });
+  assert.equal($('play-pause').textContent, '⏸');
+  calls.length = 0;
+  click($('play-pause'));
+  await app.settled();
+  const pause = calls.find((c) => c.method === 'PUT' && c.path === '/v1/me/player/pause');
+  assert.ok(pause, 'при is_playing клик праща pause');
+  assert.equal(pause.url.searchParams.get('device_id'), 'phone');
+  click($('next'));
+  await app.settled();
+  const next = calls.find((c) => c.method === 'POST' && c.path === '/v1/me/player/next');
+  assert.equal(next.url.searchParams.get('device_id'), 'phone');
+});
+
+test('сила: влаченето праща само последната стойност след debounce', async () => {
+  const { document, app, calls, timers, $ } = await start({
+    routes: { 'PUT /v1/me/player/volume': NO_CONTENT },
+  });
+  calls.length = 0;
+  const range = $('volume');
+  for (const v of ['10', '20', '30']) {
+    range.value = v;
+    range.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
+  }
+  assert.equal(calls.filter((c) => c.path === '/v1/me/player/volume').length, 0, 'нищо преди debounce-а');
+  timers.run(200);
+  await app.settled();
+  const vols = calls.filter((c) => c.path === '/v1/me/player/volume');
+  assert.equal(vols.length, 1);
+  assert.equal(vols[0].url.searchParams.get('volume_percent'), '30');
+  assert.equal(vols[0].url.searchParams.get('device_id'), 'phone');
+});
+
+test('сила: 403 без PREMIUM_REQUIRED → „Устройството не поддържа сила на звука"', async () => {
+  const { document, app, timers, $ } = await start({
+    routes: {
+      'PUT /v1/me/player/volume': () =>
+        json({ error: { status: 403, message: 'Cannot control device volume', reason: 'VOLUME_CONTROL_DISALLOW' } }, 403),
+    },
+  });
+  const range = $('volume');
+  range.value = '55';
+  range.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
+  timers.run(200);
+  await app.settled();
+  assert.equal($('toast').hidden, false);
+  assert.equal($('toast').textContent, 'Устройството не поддържа сила на звука');
+});
+
+test('PREMIUM_REQUIRED от play → toast „Нужен е Spotify Premium"', async () => {
+  const { app, $, click } = await start({
+    routes: {
+      'PUT /v1/me/player/play': () =>
+        json({ error: { status: 403, message: 'Premium required', reason: 'PREMIUM_REQUIRED' } }, 403),
+    },
+  });
+  click($('scene-combat'));
+  await app.settled();
+  assert.equal($('toast').textContent, 'Нужен е Spotify Premium');
+  assert.equal($('scene-combat').getAttribute('aria-pressed'), 'false');
+});
+
+test('poll с изтекла сесия (NOT_LOGGED_IN) → login се показва, панелите се скриват, poll спира', async () => {
+  const { document, app, storage, timers } = await start();
+  storage.removeItem('dnd-synth.auth');
+  const pollsBefore = timers.timers.filter((t) => t.ms === 5000).length;
+  timers.run(5000);
+  await app.settled();
+  assert.equal(app.state.loggedIn, false);
+  assert.equal(document.getElementById('login').hidden, false);
+  assert.equal(document.getElementById('scenes').hidden, true);
+  assert.equal(timers.timers.filter((t) => t.ms === 5000).length, pollsBefore, 'нов poll не се насрочва');
+});
+
+test('изтекла сесия при клик на сцена → „Влез отново в Spotify" и изход', async () => {
+  const { document, app, storage, $, click } = await start();
+  storage.removeItem('dnd-synth.auth');
+  click($('scene-combat'));
+  await app.settled();
+  assert.equal($('toast').textContent, 'Влез отново в Spotify');
+  assert.equal(document.getElementById('login').hidden, false);
+  assert.equal(document.getElementById('transport').hidden, true);
 });

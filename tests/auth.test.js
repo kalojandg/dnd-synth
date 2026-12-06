@@ -259,3 +259,13 @@ test('счупен storage = „не си влязъл"', async () => {
   assert.equal(corrupt.auth.isLoggedIn(), false);
   assert.equal(await corrupt.auth.getAccessToken(), null);
 });
+
+test('(д) refresh отговаря 429 → временна грешка, сесията остава', async () => {
+  const { auth, storage } = setup({
+    initial: { [AUTH_KEY]: session({ expires_at: NOW + 10_000 }) },
+    responses: [{ status: 429, body: { error: 'rate_limited' } }],
+  });
+  await assert.rejects(auth.getAccessToken(), /429/);
+  assert.notEqual(storage.getItem(AUTH_KEY), null);
+  assert.equal(auth.isLoggedIn(), true);
+});
