@@ -2,7 +2,7 @@
  * Конфигурация. ClientID-то на Spotify приложението е ПУБЛИЧНО по дизайн (PKCE няма secret —
  * то се вижда във всеки authorize URL), затова стои в репото.
  */
-export const CLIENT_ID = '77ff3f10c98244d7b003e5a48a890e9b';
+export const CLIENT_ID = 'fd9c2c375ca64d15b0f179badb887c02';
 
 export const SCOPES = [
   'user-read-playback-state',
