@@ -9,11 +9,6 @@
  *       pollIntervalMs (POLL_INTERVAL_MS), setTimer/clearTimer, random (Math.random)
  *     settled() изчаква всички текущи асинхронни действия (клик, poll, toggle) — за тестовете.
  *
- * Устройства: Sonos и други локални Spotify Connect устройства често липсват от
- * /me/player/devices, но /me/player ги връща като активно устройство. Такова устройство
- * се добавя в списъка (най-отгоре), а командите към него вървят БЕЗ device_id —
- * Spotify ги изпраща към активното устройство.
- *
  * Собствени storage ключове: STORAGE_PREFIX + 'device' → "<deviceId>",
  *                            STORAGE_PREFIX + 'ambience' → JSON { [layerId]: 0..1 }.
  */
@@ -35,7 +30,6 @@ const VOLUME_DEBOUNCE_MS = 200;
 const VOLUME_HOLD_MS = 1500; // след PUT-а Spotify отразява новата сила с ~1 s закъснение
 const DEFAULT_LEVELS = { rain: 0.5, wind: 0.3, fire: 0, drone: 0 };
 const SPOTIFY_PANELS = ['devices', 'scenes', 'now-playing', 'transport'];
-const ACTIVE_DEVICE_ID = 'active'; // за активно устройство, за което Spotify не дава id
 
 /** localStorage, увит в try/catch (частен прозорец хвърля при достъп). */
 function safeStorage(getStore) {
@@ -168,7 +162,7 @@ export async function bootstrap(deps = {}) {
      не трие наполовина въведен текст в настройките и не прекъсва влаченето на плъзгач. */
   const lastKey = {};
   const panelKeys = {
-    devices: () => JSON.stringify([deviceOptions(), state.selectedDeviceId]),
+    devices: () => JSON.stringify([state.devices, state.selectedDeviceId]),
     scenes: () => JSON.stringify([state.scenes, state.activeSceneId, state.busySceneId]),
     nowPlaying: () => JSON.stringify(state.playback),
     transport: () => JSON.stringify([Boolean(state.playback?.isPlaying), currentVolume()]),
@@ -206,7 +200,7 @@ export async function bootstrap(deps = {}) {
     if (!state.loggedIn) return;
 
     paint('devices', () => renderDevices(ui.devices, {
-      devices: deviceOptions(),
+      devices: state.devices,
       selectedId: state.selectedDeviceId,
       onSelect: (deviceId) => {
         state.selectedDeviceId = deviceId;
@@ -282,36 +276,16 @@ export async function bootstrap(deps = {}) {
     if (state.playback && state.playback.volumePercent !== null && state.playback.volumePercent !== undefined) {
       return state.playback.volumePercent;
     }
-    const device = deviceOptions().find((d) => d.id === pickDevice());
+    const device = state.devices.find((d) => d.id === pickDevice());
     return device?.volumePercent ?? null;
-  }
-
-  /** Устройствата от /me/player/devices + активното от /me/player, ако липсва в тях. */
-  function deviceOptions() {
-    const pb = state.playback;
-    if (!pb || (!pb.deviceId && !pb.deviceName)) return state.devices;
-    const id = pb.deviceId ?? ACTIVE_DEVICE_ID;
-    if (state.devices.some((d) => d.id === id)) return state.devices;
-    const active = {
-      id, name: pb.deviceName ?? 'Активното устройство', type: pb.deviceType ?? '',
-      isActive: true, volumePercent: pb.volumePercent ?? null, viaPlayback: true,
-    };
-    return [active, ...state.devices.map((d) => ({ ...d, isActive: false }))];
-  }
-
-  /** device_id за заявката: устройство извън списъка → undefined (Spotify ползва активното). */
-  function target(deviceId) {
-    const device = deviceOptions().find((d) => d.id === deviceId);
-    return device?.viaPlayback ? undefined : deviceId;
   }
 
   /** Избраното устройство (ако е налично), иначе активното, иначе първото в списъка
       (select-ът го показва като избрано, а при една опция change никога не идва), иначе null. */
   function pickDevice() {
-    const options = deviceOptions();
-    const chosen = options.find((d) => d.id === state.selectedDeviceId);
+    const chosen = state.devices.find((d) => d.id === state.selectedDeviceId);
     if (chosen) return chosen.id;
-    return (options.find((d) => d.isActive) ?? options[0])?.id ?? null;
+    return (state.devices.find((d) => d.isActive) ?? state.devices[0])?.id ?? null;
   }
 
   async function loadDevices() {
@@ -352,11 +326,11 @@ export async function bootstrap(deps = {}) {
         toast('Отвори Spotify на някое устройство');
         return;
       }
-      await spotify.setShuffle(true, target(deviceId));
+      await spotify.setShuffle(true, deviceId);
       const total = await trackTotal(scene.playlistUri);
       await spotify.playContext({
         contextUri: scene.playlistUri,
-        deviceId: target(deviceId),
+        deviceId,
         offsetPosition: total > 0 ? Math.floor(random() * total) : undefined,
       });
       state.activeSceneId = scene.id;
@@ -372,7 +346,7 @@ export async function bootstrap(deps = {}) {
   }
 
   async function playPause() {
-    const deviceId = target(pickDevice());
+    const deviceId = pickDevice();
     try {
       if (state.playback?.isPlaying) await spotify.pause(deviceId);
       else await spotify.resume(deviceId);
@@ -385,7 +359,7 @@ export async function bootstrap(deps = {}) {
 
   async function nextTrack() {
     try {
-      await spotify.next(target(pickDevice()));
+      await spotify.next(pickDevice());
       await refreshPlayback();
     } catch (err) {
       await handleError(err);
@@ -418,7 +392,7 @@ export async function bootstrap(deps = {}) {
 
   async function changeVolume(percent) {
     try {
-      await spotify.setVolume(percent, target(pickDevice()));
+      await spotify.setVolume(percent, pickDevice());
     } catch (err) {
       if (err?.status === 403 && err.reason !== 'PREMIUM_REQUIRED') {
         toast('Устройството не поддържа сила на звука');
