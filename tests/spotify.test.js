@@ -93,7 +93,7 @@ test('(г) getPlaybackState: 204 → null; 200 → мапинг; item null → t
       album: { images: [{ url: 'https://img/1.jpg' }, { url: 'https://img/2.jpg' }] },
     },
     context: { uri: 'spotify:playlist:PL1' },
-    device: { id: 'd1', volume_percent: 55 },
+    device: { id: 'd1', name: 'Living Room + 1', type: 'Speaker', volume_percent: 55 },
   };
   const { fetchImpl, calls } = fakeFetch(
     empty(204),
@@ -107,6 +107,7 @@ test('(г) getPlaybackState: 204 → null; 200 → мапинг; item null → t
     isPlaying: true, progressMs: 1234, durationMs: 200000,
     track: { name: 'Tavern Song', artists: ['Bard', 'Lute'], albumArt: 'https://img/1.jpg' },
     contextUri: 'spotify:playlist:PL1', deviceId: 'd1', volumePercent: 55,
+    deviceName: 'Living Room + 1', deviceType: 'Speaker',
   });
   const noItem = await sp.getPlaybackState();
   assert.equal(noItem.track, null);
@@ -114,6 +115,8 @@ test('(г) getPlaybackState: 204 → null; 200 → мапинг; item null → t
   assert.equal(noItem.contextUri, null);
   assert.equal(noItem.deviceId, null);
   assert.equal(noItem.volumePercent, null);
+  assert.equal(noItem.deviceName, null);
+  assert.equal(noItem.deviceType, null);
 });
 
 test('(д) getMyPlaylists обхожда next до null и обединява страниците', async () => {

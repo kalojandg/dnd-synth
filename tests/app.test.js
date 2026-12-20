@@ -381,3 +381,84 @@ test('изтекла сесия при клик на сцена → „Влез 
   assert.equal(document.getElementById('login').hidden, false);
   assert.equal(document.getElementById('transport').hidden, true);
 });
+
+/* Sonos и други локални Spotify Connect устройства често липсват от /me/player/devices,
+   но /me/player ги връща като активно устройство. Командите към тях вървят без device_id. */
+const SONOS_PLAYING = (id = 'sonos') => () => json({
+  is_playing: true, progress_ms: 1000,
+  item: { name: 'Tanz mit mir', duration_ms: 200000, artists: [{ name: 'Faun' }], album: { images: [] } },
+  context: null,
+  device: { id, name: 'Living Room + 1', type: 'Speaker', is_active: true, volume_percent: 30 },
+});
+const ONLY_DESKTOP = () => json({
+  devices: [{ id: 'desktop', name: 'DESKTOP', type: 'Computer', is_active: false, volume_percent: 100 }],
+});
+
+test('активно устройство извън списъка: появява се в select-а и е избрано', async () => {
+  const { $ } = await start({
+    routes: { 'GET /v1/me/player/devices': ONLY_DESKTOP, 'GET /v1/me/player': SONOS_PLAYING() },
+  });
+  const select = $('device-select');
+  assert.deepEqual([...select.options].map((o) => o.textContent), ['Living Room + 1 · Speaker', 'DESKTOP · Computer']);
+  assert.equal(select.value, 'sonos');
+});
+
+test('активно устройство извън списъка: сцена, пауза, следваща и сила вървят БЕЗ device_id', async () => {
+  const { app, calls, timers, $, click } = await start({
+    routes: {
+      'GET /v1/me/player/devices': ONLY_DESKTOP,
+      'GET /v1/me/player': SONOS_PLAYING(),
+      'PUT /v1/me/player/pause': NO_CONTENT,
+      'POST /v1/me/player/next': NO_CONTENT,
+      'PUT /v1/me/player/volume': NO_CONTENT,
+    },
+  });
+  calls.length = 0;
+  click($('scene-combat'));
+  await app.settled();
+  click($('play-pause'));
+  await app.settled();
+  click($('next'));
+  await app.settled();
+  const volume = $('volume');
+  volume.value = '25';
+  volume.dispatchEvent(new volume.ownerDocument.defaultView.Event('input', { bubbles: true }));
+  timers.run(200);
+  await app.settled();
+  const commands = calls.filter((c) => c.method !== 'GET' && c.path.startsWith('/v1/me/player'));
+  assert.deepEqual(commands.map((c) => `${c.method} ${c.path}`), [
+    'PUT /v1/me/player/shuffle', 'PUT /v1/me/player/play', 'PUT /v1/me/player/pause',
+    'POST /v1/me/player/next', 'PUT /v1/me/player/volume',
+  ]);
+  for (const c of commands) assert.equal(c.url.searchParams.has('device_id'), false, `${c.path} без device_id`);
+});
+
+test('активно устройство извън списъка: изборът се пази, а запазен компютър не го измества сам', async () => {
+  const storage = sessionStorage({ 'dnd-synth.device': 'desktop' });
+  const { document, app, calls, $, click } = await start({
+    storage,
+    routes: { 'GET /v1/me/player/devices': ONLY_DESKTOP, 'GET /v1/me/player': SONOS_PLAYING() },
+  });
+  const select = $('device-select');
+  assert.equal(select.value, 'desktop', 'изричният избор от миналия път се уважава');
+  select.value = 'sonos';
+  select.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
+  assert.equal(storage.getItem('dnd-synth.device'), 'sonos');
+  calls.length = 0;
+  click($('scene-combat'));
+  await app.settled();
+  const play = calls.find((c) => c.method === 'PUT' && c.path === '/v1/me/player/play');
+  assert.equal(play.url.searchParams.has('device_id'), false);
+});
+
+test('активно устройство без id от Spotify: пак е в списъка и командите са без device_id', async () => {
+  const { app, calls, $, click } = await start({
+    routes: { 'GET /v1/me/player/devices': ONLY_DESKTOP, 'GET /v1/me/player': SONOS_PLAYING(null) },
+  });
+  assert.equal($('device-select').options[0].textContent, 'Living Room + 1 · Speaker');
+  calls.length = 0;
+  click($('scene-combat'));
+  await app.settled();
+  const play = calls.find((c) => c.method === 'PUT' && c.path === '/v1/me/player/play');
+  assert.equal(play.url.searchParams.has('device_id'), false);
+});
