@@ -20,8 +20,7 @@
  *   Device        = { id, name, type, isActive, volumePercent }
  *   Playlist      = { id, name, uri, imageUrl|null, trackTotal }
  *   PlaybackState = { isPlaying, progressMs, durationMs, track: { name, artists: string[], albumArt|null },
- *                     contextUri|null, deviceId|null, volumePercent|null,
- *                     deviceName|null, deviceType|null }
+ *                     contextUri|null, deviceId|null, volumePercent|null }
  *
  * Грешки: хвърля SpotifyError { status, reason, message }; reason = body.error.reason, ако има
  * (NO_ACTIVE_DEVICE, PREMIUM_REQUIRED), иначе ''. 401 → ЕДИН повторен опит след
@@ -91,8 +90,6 @@ function mapPlaybackState(s) {
     contextUri: s.context?.uri ?? null,
     deviceId: s.device?.id ?? null,
     volumePercent: s.device?.volume_percent ?? null,
-    deviceName: s.device?.name ?? null,
-    deviceType: s.device?.type ?? null,
   };
 }
 
